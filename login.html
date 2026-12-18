@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login — Student Information System</title>
+    <link rel="stylesheet" href="style (1).css">
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem('sis-theme') || 'light'; } catch (e) {}</script>
+</head>
+<body>
+    <header class="app-header">
+        <h1>🎓 Student Information System</h1>
+        <p class="subtitle">Admin sign-in</p>
+    </header>
+
+    <main class="login-wrap">
+        <section class="card login-card">
+            <h2 id="login-title">Admin Login</h2>
+            <p class="form-hint" id="login-hint" hidden></p>
+            <p class="form-success" id="login-success" role="status" hidden></p>
+            <p class="form-error" id="login-error" role="alert" hidden></p>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" required maxlength="50"
+                           autocomplete="username" autofocus>
+                </div>
+
+                <!-- Reset mode only -->
+                <div class="form-group" id="recovery-group" hidden>
+                    <label for="recovery">Recovery code</label>
+                    <input type="text" id="recovery" maxlength="40" autocomplete="off"
+                           spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
+                </div>
+
+                <div class="form-group">
+                    <label for="password" id="password-label">Password</label>
+                    <input type="password" id="password" required maxlength="72"
+                           autocomplete="current-password">
+                </div>
+
+                <!-- Setup and reset modes -->
+                <div class="form-group" id="confirm-group" hidden>
+                    <label for="confirm">Confirm password</label>
+                    <input type="password" id="confirm" maxlength="72"
+                           autocomplete="new-password">
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="login-btn">Log in</button>
+            </form>
+
+            <p class="login-links" id="login-links">
+                <button type="button" class="link-btn" id="forgot-link">Forgot password?</button>
+                <button type="button" class="link-btn" id="back-link" hidden>← Back to login</button>
+            </p>
+
+            <!-- Shown once after the account is created or the password is reset -->
+            <div id="code-panel" hidden>
+                <p class="form-hint" id="code-intro"></p>
+                <div class="recovery-code" id="code-value" aria-live="polite"></div>
+                <button type="button" class="btn btn-secondary" id="copy-btn">Copy code</button>
+                <label class="check-row">
+                    <input type="checkbox" id="saved-check">
+                    <span>I have saved my recovery code</span>
+                </label>
+                <button type="button" class="btn btn-primary" id="continue-btn" disabled>Continue</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="api.js"></script>
+    <script>
+        const ui = {
+            form: document.getElementById('login-form'),
+            title: document.getElementById('login-title'),
+            hint: document.getElementById('login-hint'),
+            success: document.getElementById('login-success'),
+            error: document.getElementById('login-error'),
+            username: document.getElementById('username'),
+            recoveryGroup: document.getElementById('recovery-group'),
+            recovery: document.getElementById('recovery'),
+            passwordLabel: document.getElementById('password-label'),
+            password: document.getElementById('password'),
+            confirm: document.getElementById('confirm'),
+            confirmGroup: document.getElementById('confirm-group'),
+            btn: document.getElementById('login-btn'),
+            links: document.getElementById('login-links'),
+            forgotLink: document.getElementById('forgot-link'),
+            backLink: document.getElementById('back-link'),
+            codePanel: document.getElementById('code-panel'),
+            codeIntro: document.getElementById('code-intro'),
+            codeValue: document.getElementById('code-value'),
+            copyBtn: document.getElementById('copy-btn'),
+            savedCheck: document.getElementById('saved-check'),
+            continueBtn: document.getElementById('continue-btn'),
+        };
+
+        // 'login'  – normal sign-in
+        // 'setup'  – no admin exists yet: create the first one
+        // 'reset'  – "Forgot password": username + recovery code + new password
+        // 'code'   – shows a recovery code once (after setup or reset)
+        let mode = 'login';
+        let afterCode = null; // what the Continue button does
+
+        function showError(message) {
+            ui.error.textContent = message;
+            ui.error.hidden = !message;
+        }
+
+        function showSuccess(message) {
+            ui.success.textContent = message;
+            ui.success.hidden = !message;
+        }
+
+        const HINTS = {
+            setup: 'No admin account exists yet. Create the first one to get started.',
+            reset: 'Enter your username and the recovery code you saved, then choose a new password. ' +
+                   'Lost your code? Ask whoever manages the database to delete your row in the ' +
+                   '"admins" table, then create the admin account again.',
+        };
+
+        function setMode(newMode, successMessage = '') {
+            mode = newMode;
+            const isLogin = mode === 'login';
+            const isSetup = mode === 'setup';
+            const isReset = mode === 'reset';
+            const isCode  = mode === 'code';
+
+            showError('');
+            showSuccess(successMessage);
+
+            ui.title.textContent = {
+                login: 'Admin Login',
+                setup: 'Create Admin Account',
+                reset: 'Reset Password',
+                code:  'Save Your Recovery Code',
+            }[mode];
+
+            ui.hint.textContent = HINTS[mode] || '';
+            ui.hint.hidden = !HINTS[mode];
+
+            ui.form.hidden = isCode;
+            ui.links.hidden = isCode;
+            ui.codePanel.hidden = !isCode;
+
+            ui.recoveryGroup.hidden = !isReset;
+            ui.recovery.required = isReset;
+
+            ui.confirmGroup.hidden = !(isSetup || isReset);
+            ui.confirm.required = isSetup || isReset;
+
+            ui.passwordLabel.textContent = isReset ? 'New password' : 'Password';
+            ui.password.minLength = (isSetup || isReset) ? 8 : 0;
+            ui.password.autocomplete = (isSetup || isReset) ? 'new-password' : 'current-password';
+
+            ui.btn.textContent = { login: 'Log in', setup: 'Create account', reset: 'Reset password' }[mode] || '';
+
+            ui.forgotLink.hidden = !isLogin;
+            ui.backLink.hidden = !isReset;
+        }
+
+        // Show a recovery code once. `next` runs when the admin clicks Continue.
+        function showCode(code, intro, next) {
+            ui.password.value = '';
+            ui.confirm.value = '';
+            ui.recovery.value = '';
+            setMode('code');
+            ui.codeIntro.textContent = intro;
+            ui.codeValue.textContent = code;
+            ui.savedCheck.checked = false;
+            ui.continueBtn.disabled = true;
+            ui.copyBtn.textContent = 'Copy code';
+            afterCode = next;
+        }
+
+        ui.savedCheck.addEventListener('change', () => {
+            ui.continueBtn.disabled = !ui.savedCheck.checked;
+        });
+
+        ui.copyBtn.addEventListener('click', async () => {
+            const ok = await copyElementText(ui.codeValue);
+            ui.copyBtn.textContent = ok ? 'Copied ✓' : 'Press Ctrl+C to copy';
+            setTimeout(() => { ui.copyBtn.textContent = 'Copy code'; }, 2500);
+        });
+
+        ui.continueBtn.addEventListener('click', () => {
+            const next = afterCode;
+            afterCode = null;
+            ui.codeValue.textContent = ''; // don't leave the code sitting in the page
+            if (next) next();
+        });
+
+        ui.forgotLink.addEventListener('click', () => {
+            ui.password.value = '';
+            setMode('reset');
+            (ui.username.value ? ui.recovery : ui.username).focus();
+        });
+
+        ui.backLink.addEventListener('click', () => {
+            ui.password.value = '';
+            ui.confirm.value = '';
+            ui.recovery.value = '';
+            setMode('login');
+            ui.username.focus();
+        });
+
+        ui.form.addEventListener('submit', async e => {
+            e.preventDefault();
+            showError('');
+            showSuccess('');
+
+            const username = ui.username.value.trim();
+            const password = ui.password.value;
+
+            if ((mode === 'setup' || mode === 'reset') && password !== ui.confirm.value) {
+                showError('Passwords do not match.');
+                return;
+            }
+
+            ui.btn.disabled = true;
+            let leaving = false;
+            try {
+                if (mode === 'setup') {
+                    const r = await API.setup(username, password);
+                    showCode(
+                        r.recoveryCode,
+                        'Your account is ready. This recovery code lets you reset your password if you ' +
+                        'forget it. It is shown only once, so copy it somewhere safe.',
+                        () => window.location.replace('index.html')
+                    );
+                } else if (mode === 'reset') {
+                    const r = await API.resetPassword(username, ui.recovery.value, password);
+                    showCode(
+                        r.recoveryCode,
+                        'Your password was changed. The code you just used no longer works. ' +
+                        'This is your new recovery code, shown only once. Copy it somewhere safe.',
+                        () => {
+                            setMode('login', 'Password changed. Log in with your new password.');
+                            ui.username.value = r.username;
+                            ui.password.focus();
+                        }
+                    );
+                } else {
+                    await API.login(username, password);
+                    leaving = true; // button stays disabled while the page changes
+                    window.location.replace('index.html');
+                }
+            } catch (err) {
+                showError(err.message);
+                ui.password.value = '';
+                ui.confirm.value = '';
+                if (mode === 'reset') ui.recovery.focus(); else ui.password.focus();
+            } finally {
+                if (!leaving) ui.btn.disabled = false;
+            }
+        });
+
+        // Already logged in? Go straight to the app. No admin yet? Show setup.
+        (async function init() {
+            try {
+                const session = await API.session();
+                if (session.loggedIn) {
+                    window.location.replace('index.html');
+                    return;
+                }
+                setMode(session.needsSetup ? 'setup' : 'login');
+            } catch (err) {
+                showError(err.message);
+            }
+        })();
+    </script>
+</body>
+</html>

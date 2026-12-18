@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Information System</title>
+    <link rel="stylesheet" href="style (1).css">
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem('sis-theme') || 'light'; } catch (e) {}</script>
+</head>
+<!-- auth-pending hides the page until app.js confirms an admin is logged in -->
+<body class="auth-pending app">
+    <aside class="sidebar">
+        <div class="brand"><span>🎓</span><b>Student Information System</b></div>
+        <nav>
+            <a href="#dashboard" data-view="dashboard"><i>📊</i>Dashboard</a>
+            <a href="#students" data-view="students"><i>👥</i>Students</a>
+            <a href="#activity" data-view="activity"><i>🕘</i>Activity log</a>
+            <a href="#settings" data-view="settings"><i>⚙️</i>Settings</a>
+        </nav>
+        <div class="side-foot">
+            <span>Signed in as <strong id="user-name"></strong></span>
+            <button type="button" class="btn btn-secondary btn-sm theme-btn"></button>
+            <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Log out</button>
+        </div>
+    </aside>
+
+    <main class="container">
+        <h1 class="page-title" id="page-title"></h1>
+
+        <div class="view" data-view="dashboard">
+            <section class="stats">
+                <div class="stat"><span>Total students</span><strong id="stat-total">0</strong></div>
+                <div class="stat"><span>Average GPA</span><strong id="stat-gpa">—</strong></div>
+                <div class="stat"><span>Programs</span><strong id="stat-programs">0</strong></div>
+            </section>
+            <div class="charts">
+                <section class="card"><h2>Students per program</h2><div id="chart-programs"></div></section>
+                <section class="card"><h2>Students per year level</h2><div id="chart-years"></div></section>
+            </div>
+            <section class="card"><h2>Top students</h2><ol class="leaders" id="leaders"></ol></section>
+        </div>
+
+        <div class="view" data-view="students" hidden>
+        <!-- Form -->
+        <section class="card">
+            <h2 id="form-title">Add New Student</h2>
+            <form id="student-form" autocomplete="off">
+                <input type="hidden" id="student-id">
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="student-no">Student ID</label>
+                        <input type="text" id="student-no" maxlength="30" placeholder="Leave blank to auto-generate">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="name">Full Name *</label>
+                        <input type="text" id="name" required maxlength="100" placeholder="e.g. Juan Dela Cruz">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="age">Age</label>
+                        <input type="number" id="age" min="1" max="120" placeholder="e.g. 19">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" maxlength="150" placeholder="e.g. juan@example.com">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="program">Program *</label>
+                        <select id="program" required>
+                            <option value="">— Select program —</option>
+                            <option value="Computer Science">Computer Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                            <option value="Agri Business">Agri Business</option>
+                            <option value="Food Technology">Food Science</option>
+                            <option value="Education">Education</option>
+                        </select>
+                    </div>
+
+                    <!-- Majors are filtered by Program (data-program) by app.js -->
+                    <div class="form-group" id="sub-program-group" hidden>
+                        <label for="sub-program">Major</label>
+                        <select id="sub-program">
+                            <option value="">— Select major —</option>
+                            <option value="Information Network Systems" data-program="Computer Science">BSCS - Information Network Systems</option>
+                            <option value="Software Engineering" data-program="Computer Science">BSCS - Software Engineering</option>
+                            <option value="Crop Science" data-program="Agriculture">BSA - Crop Science</option>
+                            <option value="Animal Science" data-program="Agriculture">BSA - Animal Science</option>
+                            <option value="BSED - English Major" data-program="Education">BSED - English Major</option>
+                            <option value="BTLED - HE" data-program="Education">BTLED - HE</option>
+                            <option value="BTLED - AFA" data-program="Education">BTLED - AFA</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="year">Year Level</label>
+                        <select id="year">
+                            <option value="1">1st Year</option>
+                            <option value="2">2nd Year</option>
+                            <option value="3">3rd Year</option>
+                            <option value="4">4th Year</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="gpa">GPA</label>
+                        <input type="number" id="gpa" step="0.01" min="0" max="4" placeholder="e.g. 3.50">
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" id="submit-btn">Add Student</button>
+                    <button type="button" class="btn btn-secondary" id="cancel-btn" hidden>Cancel</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Search + Table -->
+        <section class="card">
+            <div class="table-header">
+                <h2>Students (<span id="count">0</span>)</h2>
+                <input type="search" id="search" placeholder="🔍 Search by ID, name, email, major...">
+            </div>
+
+            <div class="filters">
+                <select id="filter-program" aria-label="Filter by program"><option value="">All programs</option></select>
+                <select id="filter-year" aria-label="Filter by year">
+                    <option value="">All years</option>
+                    <option value="1">1st Year</option>
+                    <option value="2">2nd Year</option>
+                    <option value="3">3rd Year</option>
+                    <option value="4">4th Year</option>
+                </select>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th><button type="button" class="sort" data-sort="student_no">Student ID</button></th>
+                            <th><button type="button" class="sort" data-sort="name">Name</button></th>
+                            <th><button type="button" class="sort" data-sort="age">Age</button></th>
+                            <th><button type="button" class="sort" data-sort="email">Email</button></th>
+                            <th><button type="button" class="sort" data-sort="major">Program</button></th>
+                            <th><button type="button" class="sort" data-sort="year">Year</button></th>
+                            <th><button type="button" class="sort" data-sort="gpa">GPA</button></th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-list">
+                        <tr><td colspan="8" class="empty">Loading students…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="pager" id="pager"></div>
+        </section>
+
+        <div class="toolbar">
+            <button class="btn btn-secondary" id="print-btn">🖨️ Print list</button>
+            <button class="btn btn-secondary" id="csv-btn">📊 Export to Excel (CSV)</button>
+            <button class="btn btn-secondary" id="export-btn">⬇️ Export JSON</button>
+        </div>
+        </div>
+
+        <div class="view" data-view="activity" hidden>
+            <section class="card"><h2>Recent activity</h2><ul class="log" id="activity-list"></ul></section>
+        </div>
+
+        <div class="view" data-view="settings" hidden>
+            <section class="card settings">
+                <div><div><b>Appearance</b><small>Switch between light and dark.</small></div>
+                    <button type="button" class="btn btn-secondary theme-btn"></button></div>
+                <div><div><b>Password</b><small>Change the password you log in with.</small></div>
+                    <button type="button" class="btn btn-secondary" id="pw-btn">🔒 Change password</button></div>
+                <div><div><b>Recovery code</b><small>Used to reset your password if you forget it.</small></div>
+                    <button type="button" class="btn btn-secondary" id="recovery-btn">🔑 Recovery code</button></div>
+                <div><div><b>Clear all data</b><small>Permanently deletes every student record.</small></div>
+                    <button class="btn btn-danger" id="clear-btn">🗑️ Clear All Data</button></div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Recovery code: lets the admin reset a forgotten password from the login page -->
+    <dialog id="rc-dialog" class="dialog">
+        <h2>Recovery code</h2>
+
+        <form id="rc-form">
+            <p class="form-hint">
+                A recovery code lets you reset your password from the login page if you ever forget it.
+                Generating a new code <strong>replaces your old one</strong>. Enter your password to continue.
+            </p>
+            <p class="form-error" id="rc-error" role="alert" hidden></p>
+            <div class="form-group">
+                <label for="rc-password">Your password</label>
+                <input type="password" id="rc-password" required maxlength="72" autocomplete="current-password">
+            </div>
+            <div class="dialog-actions">
+                <button type="submit" class="btn btn-primary" id="rc-generate">Generate new code</button>
+                <button type="button" class="btn btn-secondary" id="rc-cancel">Cancel</button>
+            </div>
+        </form>
+
+        <div id="rc-result" hidden>
+            <p class="form-hint">
+                Your new recovery code. It is shown <strong>only once</strong>, so copy it somewhere safe
+                (the old code no longer works).
+            </p>
+            <div class="recovery-code" id="rc-code"></div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-secondary" id="rc-copy">Copy code</button>
+                <button type="button" class="btn btn-primary" id="rc-done">Done</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="pw-dialog" class="dialog">
+        <h2>Change password</h2>
+        <form id="pw-form">
+            <p class="form-error" id="pw-error" role="alert" hidden></p>
+            <div class="form-group">
+                <label for="pw-current">Current password</label>
+                <input type="password" id="pw-current" required maxlength="72" autocomplete="current-password">
+            </div>
+            <div class="form-group">
+                <label for="pw-new">New password</label>
+                <input type="password" id="pw-new" required minlength="8" maxlength="72" autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label for="pw-confirm">Confirm new password</label>
+                <input type="password" id="pw-confirm" required maxlength="72" autocomplete="new-password">
+            </div>
+            <div class="dialog-actions">
+                <button type="submit" class="btn btn-primary" id="pw-save">Save password</button>
+                <button type="button" class="btn btn-secondary" id="pw-cancel">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="confirm-dialog" class="dialog confirm">
+        <div class="confirm-icon">⚠️</div>
+        <h2 id="confirm-title"></h2>
+        <p class="form-hint" id="confirm-text"></p>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" id="confirm-no">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirm-yes"></button>
+        </div>
+    </dialog>
+
+    <dialog id="profile" class="drawer">
+        <button type="button" class="drawer-close" id="profile-close" aria-label="Close">✕</button>
+        <div id="profile-body"></div>
+        <button type="button" class="btn btn-primary" id="idcard-btn">🪪 Generate ID card</button>
+    </dialog>
+
+    <dialog id="idcard" class="dialog idcard-dialog">
+        <div id="idcard-body"></div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-primary" id="idcard-print">🖨️ Print</button>
+            <button type="button" class="btn btn-secondary" id="idcard-close">Close</button>
+        </div>
+    </dialog>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="qrcode.js"></script>
+    <script src="api.js"></script>
+    <script src="ui.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
